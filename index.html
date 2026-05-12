@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Realistic Sunflower</title>
+
+<style>
+    *{
+        margin:0;
+        padding:0;
+        box-sizing:border-box;
+    }
+
+    body{
+        overflow:hidden;
+        background:
+            radial-gradient(circle at top, #87cfff 0%, #4c89d9 35%, #1d3d69 100%);
+        height:100vh;
+        display:flex;
+        justify-content:center;
+        align-items:flex-end;
+        font-family:sans-serif;
+    }
+
+    canvas{
+        display:block;
+    }
+
+    .glow{
+        position:absolute;
+        width:400px;
+        height:400px;
+        border-radius:50%;
+        background:radial-gradient(circle, rgba(255,255,180,0.35), transparent 70%);
+        top:-100px;
+        right:-80px;
+        filter:blur(20px);
+        pointer-events:none;
+    }
+
+    .info{
+        position:absolute;
+        top:20px;
+        left:20px;
+        color:white;
+        opacity:0.8;
+        font-size:14px;
+        letter-spacing:1px;
+    }
+</style>
+</head>
+<body>
+
+<div class="glow"></div>
+<div class="info">Move mouse → sunflower follows light</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+let mouse = {
+    x: window.innerWidth * 0.7,
+    y: window.innerHeight * 0.2
+};
+
+window.addEventListener("mousemove", e=>{
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+});
+
+class Petal{
+    constructor(angle, length){
+        this.angle = angle;
+        this.length = length;
+    }
+
+    draw(cx, cy, sway){
+        ctx.save();
+
+        ctx.translate(cx, cy);
+        ctx.rotate(this.angle + sway);
+
+        let grad = ctx.createLinearGradient(0,0,0,-this.length);
+        grad.addColorStop(0, "#d88b00");
+        grad.addColorStop(0.3, "#f5b300");
+        grad.addColorStop(0.7, "#ffd84a");
+        grad.addColorStop(1, "#fff4a3");
+
+        ctx.fillStyle = grad;
+
+        ctx.beginPath();
+        ctx.moveTo(0,0);
+
+        ctx.bezierCurveTo(
+            this.length*0.2, -this.length*0.2,
+            this.length*0.3, -this.length*0.8,
+            0, -this.length
+        );
+
+        ctx.bezierCurveTo(
+            -this.length*0.3, -this.length*0.8,
+            -this.length*0.2, -this.length*0.2,
+            0,0
+        );
+
+        ctx.fill();
+
+        ctx.restore();
+    }
+}
+
+const petals = [];
+const petalCount = 44;
+
+for(let i=0;i<petalCount;i++){
+    let angle = (Math.PI*2/petalCount)*i;
+    let length = 140 + Math.random()*25;
+    petals.push(new Petal(angle,length));
+}
+
+function drawStem(baseX, baseY, topX, topY){
+    ctx.strokeStyle = "#2d6b2d";
+    ctx.lineWidth = 18;
+    ctx.lineCap = "round";
+
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY);
+
+    let curveX = baseX + Math.sin(Date.now()*0.001)*30;
+
+    ctx.bezierCurveTo(
+        curveX, baseY-200,
+        curveX-40, baseY-350,
+        topX, topY
+    );
+
+    ctx.stroke();
+
+    // highlight
+    ctx.strokeStyle = "rgba(120,255,120,0.18)";
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+    ctx.moveTo(baseX-3, baseY);
+
+    ctx.bezierCurveTo(
+        curveX-10, baseY-200,
+        curveX-50, baseY-350,
+        topX-5, topY
+    );
+
+    ctx.stroke();
+}
+
+function drawLeaf(x,y,size,flip=1){
+    ctx.save();
+
+    ctx.translate(x,y);
+    ctx.scale(flip,1);
+    ctx.rotate(-0.3);
+
+    let grad = ctx.createLinearGradient(0,0,size,0);
+    grad.addColorStop(0,"#1f7a1f");
+    grad.addColorStop(1,"#53b653");
+
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+
+    ctx.quadraticCurveTo(size*0.8,-size*0.6,size,0);
+    ctx.quadraticCurveTo(size*0.8,size*0.5,0,0);
+
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.15)";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(size*0.8,0);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function drawCenter(cx,cy,radius){
+    let grad = ctx.createRadialGradient(
+        cx-radius*0.2,
+        cy-radius*0.2,
+        radius*0.1,
+        cx,
+        cy,
+        radius
+    );
+
+    grad.addColorStop(0,"#5a3200");
+    grad.addColorStop(0.4,"#402300");
+    grad.addColorStop(1,"#1f1200");
+
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    ctx.arc(cx,cy,radius,0,Math.PI*2);
+    ctx.fill();
+
+    // seeds
+    for(let i=0;i<900;i++){
+        let angle = Math.random()*Math.PI*2;
+        let dist = Math.sqrt(Math.random())*radius*0.95;
+
+        let x = cx + Math.cos(angle)*dist;
+        let y = cy + Math.sin(angle)*dist;
+
+        ctx.fillStyle = `rgba(${120+Math.random()*60},${70+Math.random()*40},0,0.8)`;
+
+        ctx.beginPath();
+        ctx.arc(x,y,1.1,0,Math.PI*2);
+        ctx.fill();
+    }
+}
+
+function animate(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // ground
+    let ground = ctx.createLinearGradient(
+        0,canvas.height-120,
+        0,canvas.height
+    );
+
+    ground.addColorStop(0,"#3f7d2f");
+    ground.addColorStop(1,"#1f4d1f");
+
+    ctx.fillStyle = ground;
+    ctx.fillRect(0,canvas.height-120,canvas.width,120);
+
+    const baseX = canvas.width/2;
+    const baseY = canvas.height;
+
+    let targetAngle = (mouse.x - canvas.width/2)/canvas.width * 0.5;
+
+    let flowerX = baseX + targetAngle*120;
+    let flowerY = canvas.height*0.42;
+
+    drawStem(baseX, baseY, flowerX, flowerY);
+
+    drawLeaf(baseX-20, canvas.height-240, 90, -1);
+    drawLeaf(baseX+30, canvas.height-340, 70, 1);
+
+    // petals back layer
+    petals.forEach((p,i)=>{
+        p.draw(
+            flowerX,
+            flowerY,
+            targetAngle*0.5 + Math.sin(Date.now()*0.001+i)*0.01
+        );
+    });
+
+    drawCenter(flowerX, flowerY, 58);
+
+    // sunlight shimmer
+    ctx.beginPath();
+    ctx.arc(
+        flowerX-15,
+        flowerY-15,
+        18,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fill();
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+
+</body>
+</html>
